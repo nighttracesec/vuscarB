@@ -1,0 +1,266 @@
+{
+  "A_disable_nofd_doom": {
+    "old": {
+      "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+      "explored_states": 95,
+      "confirmed": 0,
+      "signatures": [],
+      "properties": []
+    },
+    "fixed": {
+      "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+      "explored_states": 95,
+      "confirmed": 0,
+      "signatures": [],
+      "properties": []
+    },
+    "original_traces_present": {
+      "T1_depth5_F200": false,
+      "T2_depth6_F8": false
+    },
+    "mutation": "A_disable_nofd_doom"
+  },
+  "B_no_doom_during_pending_callback": {
+    "old": {
+      "status": "COUNTEREXAMPLE_CONFIRMED_IN_MODEL",
+      "explored_states": 107,
+      "confirmed": 2,
+      "signatures": [
+        [
+          "doom_open_run_nofd_set_invalid_minus1",
+          5,
+          200
+        ],
+        [
+          "doom_open_run_nofd_set_invalid_minus1",
+          6,
+          8
+        ]
+      ],
+      "properties": [
+        "P1_no_parse_on_size_inconsistency",
+        "P3_no_invalid_metadata_trusted",
+        "P4_no_bypass_of_size_validation",
+        "P6_event_lifetime_no_unsafe_parser_state"
+      ]
+    },
+    "fixed": {
+      "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+      "explored_states": 107,
+      "confirmed": 0,
+      "signatures": [],
+      "properties": []
+    },
+    "original_traces_present": {
+      "T1_depth5_F200": true,
+      "T2_depth6_F8": true
+    },
+    "mutation": "B_no_doom_during_pending_callback"
+  },
+  "C_cancel_callback_on_doom": {
+    "old": {
+      "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+      "explored_states": 91,
+      "confirmed": 0,
+      "signatures": [],
+      "properties": []
+    },
+    "fixed": {
+      "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+      "explored_states": 91,
+      "confirmed": 0,
+      "signatures": [],
+      "properties": []
+    },
+    "original_traces_present": {
+      "T1_depth5_F200": false,
+      "T2_depth6_F8": false
+    },
+    "mutation": "C_cancel_callback_on_doom"
+  },
+  "D_nofd_doom_requires_successful_read": {
+    "old": {
+      "status": "COUNTEREXAMPLE_CONFIRMED_IN_MODEL",
+      "explored_states": 99,
+      "confirmed": 2,
+      "signatures": [
+        [
+          "doom_open_run_nofd_set_invalid_minus1",
+          5,
+          200
+        ],
+        [
+          "doom_open_run_nofd_set_invalid_minus1",
+          6,
+          8
+        ]
+      ],
+      "properties": [
+        "P1_no_parse_on_size_inconsistency",
+        "P3_no_invalid_metadata_trusted",
+        "P4_no_bypass_of_size_validation",
+        "P6_event_lifetime_no_unsafe_parser_state"
+      ]
+    },
+    "fixed": {
+      "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+      "explored_states": 99,
+      "confirmed": 0,
+      "signatures": [],
+      "properties": []
+    },
+    "original_traces_present": {
+      "T1_depth5_F200": true,
+      "T2_depth6_F8": true
+    },
+    "mutation": "D_nofd_doom_requires_successful_read"
+  },
+  "E_callback_requires_original_handle": {
+    "old": {
+      "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+      "explored_states": 103,
+      "confirmed": 0,
+      "signatures": [],
+      "properties": []
+    },
+    "fixed": {
+      "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+      "explored_states": 103,
+      "confirmed": 0,
+      "signatures": [],
+      "properties": []
+    },
+    "original_traces_present": {
+      "T1_depth5_F200": false,
+      "T2_depth6_F8": false
+    },
+    "mutation": "E_callback_requires_original_handle"
+  },
+  "F_remove_patched_shrink_guard": {
+    "old": {
+      "status": "COUNTEREXAMPLE_CONFIRMED_IN_MODEL",
+      "explored_states": 107,
+      "confirmed": 2,
+      "signatures": [
+        [
+          "doom_open_run_nofd_set_invalid_minus1",
+          5,
+          200
+        ],
+        [
+          "doom_open_run_nofd_set_invalid_minus1",
+          6,
+          8
+        ]
+      ],
+      "properties": [
+        "P1_no_parse_on_size_inconsistency",
+        "P3_no_invalid_metadata_trusted",
+        "P4_no_bypass_of_size_validation",
+        "P6_event_lifetime_no_unsafe_parser_state"
+      ]
+    },
+    "fixed": {
+      "status": "COUNTEREXAMPLE_CONFIRMED_IN_MODEL",
+      "explored_states": 107,
+      "confirmed": 2,
+      "signatures": [
+        [
+          "doom_open_run_nofd_set_invalid_minus1",
+          5,
+          200
+        ],
+        [
+          "doom_open_run_nofd_set_invalid_minus1",
+          6,
+          8
+        ]
+      ],
+      "properties": [
+        "P1_no_parse_on_size_inconsistency",
+        "P3_no_invalid_metadata_trusted",
+        "P4_no_bypass_of_size_validation",
+        "P6_event_lifetime_no_unsafe_parser_state"
+      ]
+    },
+    "original_traces_present": {
+      "T1_depth5_F200": true,
+      "T2_depth6_F8": true
+    },
+    "mutation": "F_remove_patched_shrink_guard"
+  },
+  "scope_audit": {
+    "numeric_constants": {
+      "HEADER_MIN": 16,
+      "K_MIN_METADATA_READ": 1024,
+      "K_MAX_METADATA_SIZE": 262144,
+      "K_ALIGN": 4096
+    },
+    "variable_domains": {
+      "H_cached": "integers reachable from initial sizes {0,8,16,200} plus -1 (invalidation) and truncate targets {0,8,40}",
+      "F_phys": "initial size or 8 (external truncation) or truncate targets {0,8,40}",
+      "B": "plan_buf_size(H_cached) => 0 for H=0, else H - (H//4096)*4096; values {0,16,200}",
+      "O": "(offset//4096)*4096; values {0}",
+      "phase": "{init, read_dispatched, read_done, cb_done}",
+      "read_result": "{none, ok, fail}",
+      "booleans": "invalid, doomed, ready, output_active, alt_data_ctx, no_fd_doom_case, read_done_event_pending, doom_open_pending, doom_close_helper_pending, parser_ran, guard_triggered, parsed_with_size_inconsistency, parsed_after_invalidation",
+      "metadata_state": "{none, empty, parsed}",
+      "listener_status": "{none, ok, other_error}"
+    },
+    "initial_states": [
+      {
+        "H_cached": 0,
+        "F_phys": 0,
+        "no_fd_doom_case": false
+      },
+      {
+        "H_cached": 8,
+        "F_phys": 8,
+        "no_fd_doom_case": false
+      },
+      {
+        "H_cached": 16,
+        "F_phys": 16,
+        "no_fd_doom_case": false
+      },
+      {
+        "H_cached": 200,
+        "F_phys": 200,
+        "no_fd_doom_case": false
+      },
+      {
+        "H_cached": 200,
+        "F_phys": 200,
+        "no_fd_doom_case": true
+      }
+    ],
+    "explored_states_old": 107,
+    "explored_states_fixed": 107,
+    "distinct_transition_names": 17,
+    "transition_names": [
+      "doom_close_helper_run_set_minus1",
+      "doom_open_run_activefd_queue_close_helper",
+      "doom_open_run_nofd_set_invalid_minus1",
+      "doomfile_dispatch_open_priority",
+      "env_external_truncate_file_only",
+      "ondataread_fail_fixed_safe",
+      "ondataread_fail_old_weaker",
+      "ondataread_fixed_parse",
+      "ondataread_fixed_shrink_guard",
+      "ondataread_old_parse",
+      "ondataread_old_shrink_no_guard_parse",
+      "plan_readmeta_dispatch_read",
+      "plan_readmeta_invalid_buf_fixed_reject",
+      "plan_readmeta_invalid_buf_old_reject",
+      "plan_readmeta_size0_empty",
+      "readinternal_io_fail_queue_doneevent",
+      "readinternal_ok_queue_doneevent"
+    ],
+    "max_depth_config": 20,
+    "max_states_config": 50000,
+    "max_trace_depth_observed": 6,
+    "state_dedup": "visited set keyed on State.key() (full tuple of all fields); depth excluded from key; BFS first-shortest-trace",
+    "pruning": "no transition pruning; max_depth and max_states guards; ns.key() in visited suppresses enqueue",
+    "all_enabled_transitions_examined": true
+  }
+}

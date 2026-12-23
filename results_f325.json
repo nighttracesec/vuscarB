@@ -1,0 +1,1922 @@
+{
+  "engine": "F324 Cache2 automated counterexample search engine",
+  "timestamp_utc": "2026-12-23T22:36:12.262893+00:00",
+  "tooling": {
+    "python": "3.14.4",
+    "z3_python": false,
+    "z3_binary": false,
+    "tla_tlc_jar": false,
+    "apalache": false,
+    "engine": "pure-python-bounded-explicit-state-explorer"
+  },
+  "scope": {
+    "target": "Firefox 162.0.2 CacheFileMetadata/CacheFileIOManager initial metadata read (Bug 2079409 area)",
+    "exhaustive_within_model": true,
+    "model_is_total_proof": false,
+    "notes": [
+      "Bounded explicit-state model; not a whole-Firefox proof.",
+      "No Z3/TLA+ present; deterministic pure-Python exploration used.",
+      "Fixed model maps to source-observed 162.0.2 OnDataRead shrink check: InitEmptyMetadata + notify NS_OK, no parse.",
+      "Old model is counterfactual (guard removed) for differential/control only; not original root-cause claim.",
+      "No Firefox source modified. No builds. No fuzzing. No dynamic exploitation."
+    ]
+  },
+  "source_map": {
+    "ReadMetadata": "netwerk/cache2/CacheFileMetadata.cpp:206-292",
+    "IsBufSizeValid": "netwerk/cache2/CacheFileMetadata.cpp (fixed): bufSize<=kMaxMetadataSize && bufSize>=headerMin && fileSize>=bufSize",
+    "ReadInternal": "netwerk/cache2/CacheFileIOManager.cpp:~2070-2142 (PR_Read on IO thread, posts DoneEvent READ)",
+    "ReadEvent_Run": "netwerk/cache2/CacheFileIOManager.cpp:298-340 (DoneEvent -> OnFileRead)",
+    "OnFileRead": "netwerk/cache2/CacheFileIOManager.cpp:704-716",
+    "OnDataRead_old": "CacheFileMetadata.cpp OnDataRead pre-309ff5d00d5e: no shrink guard (size<mBufSize), failed read path weaker",
+    "OnDataRead_fixed": "CacheFileMetadata.cpp:773-930 (post-309ff5d00d5e + 628e0b6a28ac): fail => InitEmptyMetadata; shrink => InitEmptyMetadata + NS_ERROR_UNEXPECTED",
+    "ParseMetadata": "CacheFileMetadata.cpp:960+ (NormalizeMetadataBuf/ParseMetadata; requires valid populated buffer)",
+    "OpenFileInternal_size": "CacheFileIOManager.cpp:1825-1865 (mFileSize from PR_GetFileInfo at open)",
+    "WriteInternal_grow": "CacheFileIOManager.cpp:2168-2245 (grows mFileSize only when larger)",
+    "TruncateSeekSetEOFInternal": "CacheFileIOManager.cpp:2332-2425 (sets mInvalid then mFileSize=aEOF)",
+    "OnDataWritten_truncate": "CacheFile.cpp:2560-2665 (truncate when output differs; post-ready write path)",
+    "CacheFile_Truncate_altdata": "CacheFile.cpp:3508-3555 (alt-data only, requires mReady, asserts output state, calls TruncateSeekSetEOF)",
+    "DoomFile": "CacheFileIOManager.cpp:360-395 (dispatch OPEN_PRIORITY DoomFileEvent)",
+    "DoomFileInternal_activefd": "CacheFileIOManager.cpp:1128-1215 active-fd branch: dispatch DoomFileHelperEvent(CLOSE), no immediate mFileSize=-1",
+    "DoomFileInternal_nofd": "CacheFileIOManager.cpp no-fd special branch: sets mInvalid and mFileSize=-1 at OPEN_PRIORITY",
+    "OnFileDoomed_mgr": "CacheFileIOManager.cpp:724-750 (CLOSE helper callback: invalid + mFileSize=-1)",
+    "CacheIOThread_priorities": "CacheIOThread.h:44-55 (OPEN_PRIORITY=0 < READ=4 < CLOSE=5)",
+    "Env_external_truncation": "environment: external filesystem truncation changes F_phys but does NOT call any mFileSize writer in CacheFileIOManager"
+  },
+  "properties": [
+    "P1_no_parse_on_size_inconsistency",
+    "P2_no_trusted_metadata_after_failed_read",
+    "P3_no_invalid_metadata_trusted",
+    "P4_no_bypass_of_size_validation",
+    "P5_sync_async_integrity_represented",
+    "P6_event_lifetime_no_unsafe_parser_state"
+  ],
+  "old_model": {
+    "mode": "old",
+    "status": "COUNTEREXAMPLE_CONFIRMED_IN_MODEL",
+    "explored_states": 107,
+    "visited_states": 107,
+    "max_depth": 20,
+    "counterexamples": [
+      {
+        "classification": "COUNTEREXAMPLE_CANDIDATE",
+        "mode": "old",
+        "depth": 5,
+        "violations": [
+          {
+            "property": "P1_no_parse_on_size_inconsistency",
+            "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+          },
+          {
+            "property": "P3_no_invalid_metadata_trusted",
+            "message": "P3: size-inconsistent metadata accepted as parsed/valid"
+          },
+          {
+            "property": "P4_no_bypass_of_size_validation",
+            "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+          },
+          {
+            "property": "P6_event_lifetime_no_unsafe_parser_state",
+            "message": "P6: parser ran on buffer with stale size inconsistency"
+          }
+        ],
+        "final_state": {
+          "H_cached": -1,
+          "F_phys": 200,
+          "invalid": true,
+          "doomed": true,
+          "phase": "cb_done",
+          "B": 200,
+          "O": 0,
+          "read_result": "ok",
+          "bytes_read": 200,
+          "ready": false,
+          "output_active": false,
+          "alt_data_ctx": false,
+          "no_fd_doom_case": true,
+          "read_done_event_pending": false,
+          "doom_open_pending": false,
+          "doom_close_helper_pending": false,
+          "metadata_state": "parsed",
+          "listener_status": "ok",
+          "parser_ran": true,
+          "guard_triggered": false,
+          "parsed_with_size_inconsistency": true,
+          "parsed_after_invalidation": true
+        },
+        "trace": [
+          {
+            "step": 1,
+            "transition": "plan_readmeta_dispatch_read",
+            "source": "netwerk/cache2/CacheFileMetadata.cpp:206-292;netwerk/cache2/CacheFileIOManager.cpp:~2070-2142 (PR_Read on IO thread, posts DoneEvent READ)",
+            "assumption": "ReadMetadata plans B/O from H_cached and dispatches CacheFileIOManager::Read",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "init",
+              "B": 0,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 2,
+            "transition": "readinternal_ok_queue_doneevent",
+            "source": "netwerk/cache2/CacheFileIOManager.cpp:~2070-2142 (PR_Read on IO thread, posts DoneEvent READ);netwerk/cache2/CacheFileIOManager.cpp:298-340 (DoneEvent -> OnFileRead)",
+            "assumption": "PR_Read read B bytes; posts DoneEvent(status=NS_OK) on READ priority",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 3,
+            "transition": "doomfile_dispatch_open_priority",
+            "source": "CacheFileIOManager.cpp:360-395 (dispatch OPEN_PRIORITY DoomFileEvent)",
+            "assumption": "CacheFileIOManager::DoomFile dispatches DoomFileEvent at OPEN_PRIORITY",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 4,
+            "transition": "doom_open_run_nofd_set_invalid_minus1",
+            "source": "CacheFileIOManager.cpp no-fd special branch: sets mInvalid and mFileSize=-1 at OPEN_PRIORITY",
+            "assumption": "no-fd doom special case: sets invalid and mFileSize=-1 at OPEN_PRIORITY (no CLOSE helper)",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": -1,
+              "F_phys": 200,
+              "invalid": true,
+              "doomed": true,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 5,
+            "transition": "ondataread_old_shrink_no_guard_parse",
+            "source": "CacheFileMetadata.cpp OnDataRead pre-309ff5d00d5e: no shrink guard (size<mBufSize), failed read path weaker",
+            "assumption": "old: no shrink guard; successful read but stale/larger B may be parsed (unsafe state)",
+            "before": {
+              "H_cached": -1,
+              "F_phys": 200,
+              "invalid": true,
+              "doomed": true,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": -1,
+              "F_phys": 200,
+              "invalid": true,
+              "doomed": true,
+              "phase": "cb_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "parsed",
+              "listener_status": "ok",
+              "parser_ran": true,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": true,
+              "parsed_after_invalidation": true
+            }
+          }
+        ]
+      },
+      {
+        "classification": "COUNTEREXAMPLE_CANDIDATE",
+        "mode": "old",
+        "depth": 6,
+        "violations": [
+          {
+            "property": "P1_no_parse_on_size_inconsistency",
+            "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+          },
+          {
+            "property": "P3_no_invalid_metadata_trusted",
+            "message": "P3: size-inconsistent metadata accepted as parsed/valid"
+          },
+          {
+            "property": "P4_no_bypass_of_size_validation",
+            "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+          },
+          {
+            "property": "P6_event_lifetime_no_unsafe_parser_state",
+            "message": "P6: parser ran on buffer with stale size inconsistency"
+          }
+        ],
+        "final_state": {
+          "H_cached": -1,
+          "F_phys": 8,
+          "invalid": true,
+          "doomed": true,
+          "phase": "cb_done",
+          "B": 200,
+          "O": 0,
+          "read_result": "ok",
+          "bytes_read": 200,
+          "ready": false,
+          "output_active": false,
+          "alt_data_ctx": false,
+          "no_fd_doom_case": true,
+          "read_done_event_pending": false,
+          "doom_open_pending": false,
+          "doom_close_helper_pending": false,
+          "metadata_state": "parsed",
+          "listener_status": "ok",
+          "parser_ran": true,
+          "guard_triggered": false,
+          "parsed_with_size_inconsistency": true,
+          "parsed_after_invalidation": true
+        },
+        "trace": [
+          {
+            "step": 1,
+            "transition": "plan_readmeta_dispatch_read",
+            "source": "netwerk/cache2/CacheFileMetadata.cpp:206-292;netwerk/cache2/CacheFileIOManager.cpp:~2070-2142 (PR_Read on IO thread, posts DoneEvent READ)",
+            "assumption": "ReadMetadata plans B/O from H_cached and dispatches CacheFileIOManager::Read",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "init",
+              "B": 0,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 2,
+            "transition": "doomfile_dispatch_open_priority",
+            "source": "CacheFileIOManager.cpp:360-395 (dispatch OPEN_PRIORITY DoomFileEvent)",
+            "assumption": "CacheFileIOManager::DoomFile dispatches DoomFileEvent at OPEN_PRIORITY",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 3,
+            "transition": "env_external_truncate_file_only",
+            "source": "environment: external filesystem truncation changes F_phys but does NOT call any mFileSize writer in CacheFileIOManager",
+            "assumption": "external truncation changes file size on disk but no CacheFileIOManager mFileSize writer runs",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": 200,
+              "F_phys": 8,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 4,
+            "transition": "readinternal_ok_queue_doneevent",
+            "source": "netwerk/cache2/CacheFileIOManager.cpp:~2070-2142 (PR_Read on IO thread, posts DoneEvent READ);netwerk/cache2/CacheFileIOManager.cpp:298-340 (DoneEvent -> OnFileRead)",
+            "assumption": "PR_Read read B bytes; posts DoneEvent(status=NS_OK) on READ priority",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 8,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": 200,
+              "F_phys": 8,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 5,
+            "transition": "doom_open_run_nofd_set_invalid_minus1",
+            "source": "CacheFileIOManager.cpp no-fd special branch: sets mInvalid and mFileSize=-1 at OPEN_PRIORITY",
+            "assumption": "no-fd doom special case: sets invalid and mFileSize=-1 at OPEN_PRIORITY (no CLOSE helper)",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 8,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": -1,
+              "F_phys": 8,
+              "invalid": true,
+              "doomed": true,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 6,
+            "transition": "ondataread_old_shrink_no_guard_parse",
+            "source": "CacheFileMetadata.cpp OnDataRead pre-309ff5d00d5e: no shrink guard (size<mBufSize), failed read path weaker",
+            "assumption": "old: no shrink guard; successful read but stale/larger B may be parsed (unsafe state)",
+            "before": {
+              "H_cached": -1,
+              "F_phys": 8,
+              "invalid": true,
+              "doomed": true,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": -1,
+              "F_phys": 8,
+              "invalid": true,
+              "doomed": true,
+              "phase": "cb_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "parsed",
+              "listener_status": "ok",
+              "parser_ran": true,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": true,
+              "parsed_after_invalidation": true
+            }
+          }
+        ]
+      }
+    ],
+    "transitions_seen": [
+      "doom_close_helper_run_set_minus1",
+      "doom_open_run_activefd_queue_close_helper",
+      "doom_open_run_nofd_set_invalid_minus1",
+      "doomfile_dispatch_open_priority",
+      "env_external_truncate_file_only",
+      "ondataread_fail_old_weaker",
+      "ondataread_old_parse",
+      "ondataread_old_shrink_no_guard_parse",
+      "plan_readmeta_dispatch_read",
+      "plan_readmeta_invalid_buf_old_reject",
+      "plan_readmeta_size0_empty",
+      "readinternal_io_fail_queue_doneevent",
+      "readinternal_ok_queue_doneevent"
+    ],
+    "counterexamples_confirmed": [
+      {
+        "classification": "COUNTEREXAMPLE_CONFIRMED_IN_MODEL",
+        "mode": "old",
+        "depth": 5,
+        "violations": [
+          {
+            "property": "P1_no_parse_on_size_inconsistency",
+            "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+          },
+          {
+            "property": "P3_no_invalid_metadata_trusted",
+            "message": "P3: size-inconsistent metadata accepted as parsed/valid"
+          },
+          {
+            "property": "P4_no_bypass_of_size_validation",
+            "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+          },
+          {
+            "property": "P6_event_lifetime_no_unsafe_parser_state",
+            "message": "P6: parser ran on buffer with stale size inconsistency"
+          }
+        ],
+        "final_state": {
+          "H_cached": -1,
+          "F_phys": 200,
+          "invalid": true,
+          "doomed": true,
+          "phase": "cb_done",
+          "B": 200,
+          "O": 0,
+          "read_result": "ok",
+          "bytes_read": 200,
+          "ready": false,
+          "output_active": false,
+          "alt_data_ctx": false,
+          "no_fd_doom_case": true,
+          "read_done_event_pending": false,
+          "doom_open_pending": false,
+          "doom_close_helper_pending": false,
+          "metadata_state": "parsed",
+          "listener_status": "ok",
+          "parser_ran": true,
+          "guard_triggered": false,
+          "parsed_with_size_inconsistency": true,
+          "parsed_after_invalidation": true
+        },
+        "trace": [
+          {
+            "step": 1,
+            "transition": "plan_readmeta_dispatch_read",
+            "source": "netwerk/cache2/CacheFileMetadata.cpp:206-292;netwerk/cache2/CacheFileIOManager.cpp:~2070-2142 (PR_Read on IO thread, posts DoneEvent READ)",
+            "assumption": "ReadMetadata plans B/O from H_cached and dispatches CacheFileIOManager::Read",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "init",
+              "B": 0,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 2,
+            "transition": "readinternal_ok_queue_doneevent",
+            "source": "netwerk/cache2/CacheFileIOManager.cpp:~2070-2142 (PR_Read on IO thread, posts DoneEvent READ);netwerk/cache2/CacheFileIOManager.cpp:298-340 (DoneEvent -> OnFileRead)",
+            "assumption": "PR_Read read B bytes; posts DoneEvent(status=NS_OK) on READ priority",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 3,
+            "transition": "doomfile_dispatch_open_priority",
+            "source": "CacheFileIOManager.cpp:360-395 (dispatch OPEN_PRIORITY DoomFileEvent)",
+            "assumption": "CacheFileIOManager::DoomFile dispatches DoomFileEvent at OPEN_PRIORITY",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 4,
+            "transition": "doom_open_run_nofd_set_invalid_minus1",
+            "source": "CacheFileIOManager.cpp no-fd special branch: sets mInvalid and mFileSize=-1 at OPEN_PRIORITY",
+            "assumption": "no-fd doom special case: sets invalid and mFileSize=-1 at OPEN_PRIORITY (no CLOSE helper)",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": -1,
+              "F_phys": 200,
+              "invalid": true,
+              "doomed": true,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 5,
+            "transition": "ondataread_old_shrink_no_guard_parse",
+            "source": "CacheFileMetadata.cpp OnDataRead pre-309ff5d00d5e: no shrink guard (size<mBufSize), failed read path weaker",
+            "assumption": "old: no shrink guard; successful read but stale/larger B may be parsed (unsafe state)",
+            "before": {
+              "H_cached": -1,
+              "F_phys": 200,
+              "invalid": true,
+              "doomed": true,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": -1,
+              "F_phys": 200,
+              "invalid": true,
+              "doomed": true,
+              "phase": "cb_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "parsed",
+              "listener_status": "ok",
+              "parser_ran": true,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": true,
+              "parsed_after_invalidation": true
+            }
+          }
+        ],
+        "trace_validation": {
+          "valid": true,
+          "kind": "VALID",
+          "reason": ""
+        },
+        "source_validation_status": "SOURCE_IMPOSSIBLE_TRANSITION",
+        "source_validation_reasons": [
+          "EVENT_ORDER_INVALID: OnDataRead is called synchronously inside ReadEvent::InlineRun (CacheFileIOManager.cpp:770, 783); there is no pending DoneEvent that survives while an OPEN_PRIORITY doom event runs.",
+          "SOURCE_IMPOSSIBLE_TRANSITION: DoomFileInternal (CacheFileIOManager.cpp:2489-2590) never sets mFileSize=-1 and never sets mInvalid; it sets mIsDoomed=true, moves the file to the doomed dir, and calls MaybeReleaseNSPRHandleInternal(aHandle, true).",
+          "SOURCE_IMPOSSIBLE_TRANSITION: mFileSize=-1 exists only in CacheFileHandle constructors (CacheFileIOManager.cpp:184, 209); no runtime writer sets -1.",
+          "SOURCE_IMPOSSIBLE_TRANSITION: MOZ_ASSERT(size != -1) at OnDataRead (CacheFileMetadata.cpp:831) and ReadMetadata (CacheFileMetadata.cpp:214); with size=-1 and mBufSize>0, the shrink condition size < int64_t(mBufSize) is always true, so the failed/shrink path (InitEmptyMetadata) runs, never the parser."
+        ]
+      },
+      {
+        "classification": "COUNTEREXAMPLE_CONFIRMED_IN_MODEL",
+        "mode": "old",
+        "depth": 6,
+        "violations": [
+          {
+            "property": "P1_no_parse_on_size_inconsistency",
+            "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+          },
+          {
+            "property": "P3_no_invalid_metadata_trusted",
+            "message": "P3: size-inconsistent metadata accepted as parsed/valid"
+          },
+          {
+            "property": "P4_no_bypass_of_size_validation",
+            "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+          },
+          {
+            "property": "P6_event_lifetime_no_unsafe_parser_state",
+            "message": "P6: parser ran on buffer with stale size inconsistency"
+          }
+        ],
+        "final_state": {
+          "H_cached": -1,
+          "F_phys": 8,
+          "invalid": true,
+          "doomed": true,
+          "phase": "cb_done",
+          "B": 200,
+          "O": 0,
+          "read_result": "ok",
+          "bytes_read": 200,
+          "ready": false,
+          "output_active": false,
+          "alt_data_ctx": false,
+          "no_fd_doom_case": true,
+          "read_done_event_pending": false,
+          "doom_open_pending": false,
+          "doom_close_helper_pending": false,
+          "metadata_state": "parsed",
+          "listener_status": "ok",
+          "parser_ran": true,
+          "guard_triggered": false,
+          "parsed_with_size_inconsistency": true,
+          "parsed_after_invalidation": true
+        },
+        "trace": [
+          {
+            "step": 1,
+            "transition": "plan_readmeta_dispatch_read",
+            "source": "netwerk/cache2/CacheFileMetadata.cpp:206-292;netwerk/cache2/CacheFileIOManager.cpp:~2070-2142 (PR_Read on IO thread, posts DoneEvent READ)",
+            "assumption": "ReadMetadata plans B/O from H_cached and dispatches CacheFileIOManager::Read",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "init",
+              "B": 0,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 2,
+            "transition": "doomfile_dispatch_open_priority",
+            "source": "CacheFileIOManager.cpp:360-395 (dispatch OPEN_PRIORITY DoomFileEvent)",
+            "assumption": "CacheFileIOManager::DoomFile dispatches DoomFileEvent at OPEN_PRIORITY",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 3,
+            "transition": "env_external_truncate_file_only",
+            "source": "environment: external filesystem truncation changes F_phys but does NOT call any mFileSize writer in CacheFileIOManager",
+            "assumption": "external truncation changes file size on disk but no CacheFileIOManager mFileSize writer runs",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 200,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": 200,
+              "F_phys": 8,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 4,
+            "transition": "readinternal_ok_queue_doneevent",
+            "source": "netwerk/cache2/CacheFileIOManager.cpp:~2070-2142 (PR_Read on IO thread, posts DoneEvent READ);netwerk/cache2/CacheFileIOManager.cpp:298-340 (DoneEvent -> OnFileRead)",
+            "assumption": "PR_Read read B bytes; posts DoneEvent(status=NS_OK) on READ priority",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 8,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_dispatched",
+              "B": 200,
+              "O": 0,
+              "read_result": "none",
+              "bytes_read": 0,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": 200,
+              "F_phys": 8,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 5,
+            "transition": "doom_open_run_nofd_set_invalid_minus1",
+            "source": "CacheFileIOManager.cpp no-fd special branch: sets mInvalid and mFileSize=-1 at OPEN_PRIORITY",
+            "assumption": "no-fd doom special case: sets invalid and mFileSize=-1 at OPEN_PRIORITY (no CLOSE helper)",
+            "before": {
+              "H_cached": 200,
+              "F_phys": 8,
+              "invalid": false,
+              "doomed": false,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": true,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": -1,
+              "F_phys": 8,
+              "invalid": true,
+              "doomed": true,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            }
+          },
+          {
+            "step": 6,
+            "transition": "ondataread_old_shrink_no_guard_parse",
+            "source": "CacheFileMetadata.cpp OnDataRead pre-309ff5d00d5e: no shrink guard (size<mBufSize), failed read path weaker",
+            "assumption": "old: no shrink guard; successful read but stale/larger B may be parsed (unsafe state)",
+            "before": {
+              "H_cached": -1,
+              "F_phys": 8,
+              "invalid": true,
+              "doomed": true,
+              "phase": "read_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": true,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "none",
+              "listener_status": "none",
+              "parser_ran": false,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": false,
+              "parsed_after_invalidation": false
+            },
+            "after": {
+              "H_cached": -1,
+              "F_phys": 8,
+              "invalid": true,
+              "doomed": true,
+              "phase": "cb_done",
+              "B": 200,
+              "O": 0,
+              "read_result": "ok",
+              "bytes_read": 200,
+              "ready": false,
+              "output_active": false,
+              "alt_data_ctx": false,
+              "no_fd_doom_case": true,
+              "read_done_event_pending": false,
+              "doom_open_pending": false,
+              "doom_close_helper_pending": false,
+              "metadata_state": "parsed",
+              "listener_status": "ok",
+              "parser_ran": true,
+              "guard_triggered": false,
+              "parsed_with_size_inconsistency": true,
+              "parsed_after_invalidation": true
+            }
+          }
+        ],
+        "trace_validation": {
+          "valid": true,
+          "kind": "VALID",
+          "reason": ""
+        },
+        "source_validation_status": "SOURCE_IMPOSSIBLE_TRANSITION",
+        "source_validation_reasons": [
+          "SOURCE_IMPOSSIBLE_TRANSITION: readinternal_ok_queue_doneevent with F_phys=8 and B=200 contradicts ReadInternal: PR_Read returns bytesRead=8 != aCount=200 => NS_ERROR_FAILURE (CacheFileIOManager.cpp:2113-2116); MOZ_ASSERT(aOffset + aCount <= aHandle->mFileSize) at 2105; OnDataRead then takes NS_FAILED(aResult) path (InitEmptyMetadata, no parse).",
+          "SOURCE_IMPOSSIBLE_TRANSITION + EVENT_ORDER_INVALID: same no-FD doom / -1 / pending-callback artifacts as T1."
+        ]
+      }
+    ],
+    "counterexamples_spurious": [],
+    "counterexamples_mismatch": [],
+    "counterexamples_incomplete": [],
+    "counterexample_count_raw": 2,
+    "counterexample_count_confirmed": 2,
+    "cegar": {
+      "iterations": 1,
+      "refinements_applied": [],
+      "note": "Candidates source-validated against model constraints. Spurious/mismatch rejected. No auto-mutation applied (minimal engine).",
+      "trace_checks": [
+        {
+          "classification": "COUNTEREXAMPLE_CONFIRMED_IN_MODEL",
+          "violations": [
+            {
+              "property": "P1_no_parse_on_size_inconsistency",
+              "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+            },
+            {
+              "property": "P3_no_invalid_metadata_trusted",
+              "message": "P3: size-inconsistent metadata accepted as parsed/valid"
+            },
+            {
+              "property": "P4_no_bypass_of_size_validation",
+              "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+            },
+            {
+              "property": "P6_event_lifetime_no_unsafe_parser_state",
+              "message": "P6: parser ran on buffer with stale size inconsistency"
+            }
+          ],
+          "trace_validation": {
+            "valid": true,
+            "kind": "VALID",
+            "reason": ""
+          },
+          "trace_len": 5,
+          "last_transition": "ondataread_old_shrink_no_guard_parse"
+        },
+        {
+          "classification": "COUNTEREXAMPLE_CONFIRMED_IN_MODEL",
+          "violations": [
+            {
+              "property": "P1_no_parse_on_size_inconsistency",
+              "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+            },
+            {
+              "property": "P3_no_invalid_metadata_trusted",
+              "message": "P3: size-inconsistent metadata accepted as parsed/valid"
+            },
+            {
+              "property": "P4_no_bypass_of_size_validation",
+              "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+            },
+            {
+              "property": "P6_event_lifetime_no_unsafe_parser_state",
+              "message": "P6: parser ran on buffer with stale size inconsistency"
+            }
+          ],
+          "trace_validation": {
+            "valid": true,
+            "kind": "VALID",
+            "reason": ""
+          },
+          "trace_len": 6,
+          "last_transition": "ondataread_old_shrink_no_guard_parse"
+        }
+      ]
+    }
+  },
+  "fixed_model": {
+    "mode": "fixed",
+    "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+    "explored_states": 107,
+    "visited_states": 107,
+    "max_depth": 20,
+    "counterexamples": [],
+    "transitions_seen": [
+      "doom_close_helper_run_set_minus1",
+      "doom_open_run_activefd_queue_close_helper",
+      "doom_open_run_nofd_set_invalid_minus1",
+      "doomfile_dispatch_open_priority",
+      "env_external_truncate_file_only",
+      "ondataread_fail_fixed_safe",
+      "ondataread_fixed_parse",
+      "ondataread_fixed_shrink_guard",
+      "plan_readmeta_dispatch_read",
+      "plan_readmeta_invalid_buf_fixed_reject",
+      "plan_readmeta_size0_empty",
+      "readinternal_io_fail_queue_doneevent",
+      "readinternal_ok_queue_doneevent"
+    ],
+    "cegar": {
+      "iterations": 1,
+      "refinements_applied": [],
+      "note": "Candidates source-validated against model constraints. Spurious/mismatch rejected. No auto-mutation applied (minimal engine).",
+      "trace_checks": []
+    }
+  },
+  "differential": {
+    "old_status": "COUNTEREXAMPLE_CONFIRMED_IN_MODEL",
+    "fixed_status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+    "old_confirmed": 2,
+    "fixed_confirmed": 0,
+    "unsafe_reachable_old_only": [
+      {
+        "violations": [
+          {
+            "property": "P1_no_parse_on_size_inconsistency",
+            "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+          },
+          {
+            "property": "P3_no_invalid_metadata_trusted",
+            "message": "P3: size-inconsistent metadata accepted as parsed/valid"
+          },
+          {
+            "property": "P4_no_bypass_of_size_validation",
+            "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+          },
+          {
+            "property": "P6_event_lifetime_no_unsafe_parser_state",
+            "message": "P6: parser ran on buffer with stale size inconsistency"
+          }
+        ],
+        "last_transition": "ondataread_old_shrink_no_guard_parse"
+      },
+      {
+        "violations": [
+          {
+            "property": "P1_no_parse_on_size_inconsistency",
+            "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+          },
+          {
+            "property": "P3_no_invalid_metadata_trusted",
+            "message": "P3: size-inconsistent metadata accepted as parsed/valid"
+          },
+          {
+            "property": "P4_no_bypass_of_size_validation",
+            "message": "P1/P4: metadata parsed while buffer/size invariant was inconsistent at parse time"
+          },
+          {
+            "property": "P6_event_lifetime_no_unsafe_parser_state",
+            "message": "P6: parser ran on buffer with stale size inconsistency"
+          }
+        ],
+        "last_transition": "ondataread_old_shrink_no_guard_parse"
+      }
+    ],
+    "unsafe_reachable_fixed": [],
+    "patch_effect_observed": true,
+    "semantic_delta": "Old=counterfactual no-shrink-guard; fixed=source-observed 162.0.2 guard (InitEmptyMetadata, notify NS_OK, no parse). Differential confirms guard blocks stale-size parse class."
+  },
+  "top_level_classification": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+  "honesty": {
+    "confirmed_meaning": "Violating state reachable by source-validated transitions in this bounded model only.",
+    "no_counterexample_meaning": "No violating state found by exhaustive exploration of this bounded model only; not proof of absence in all Firefox behavior."
+  },
+  "result_sha256": "310b4bcfb4f82ea196e3935224821fdbbb25794c7fc7a7dfb34a32ac997736f9",
+  "tool_name": "vuscarB",
+  "f325_validation": {
+    "status": "BOTH_F324_COUNTEREXAMPLES_REJECTED_AS_MODEL_ARTIFACTS",
+    "frozen_results_sha256": "211d1cb7588b2ee902f6dadf4656c381d0081097a372dc645bb0e8a4ebb31d3e",
+    "patch_diffs_reviewed": [
+      "F27-CODEX-PACKAGE/309ff5d00d5e.patch",
+      "F27-CODEX-PACKAGE/628e0b6a28ac.patch"
+    ],
+    "source_files_reviewed": [
+      "netwerk/cache2/CacheFileIOManager.cpp:184,209,770,783,786,2023-2069,2070-2145,2364,2465-2590,2700-2776,2998,3010",
+      "netwerk/cache2/CacheFileIOManager.h:64-77,145",
+      "netwerk/cache2/CacheFileMetadata.cpp:206-285,773-850,997",
+      "netwerk/cache2/CacheIOThread.h:44-55"
+    ],
+    "mutations": {
+      "A_disable_nofd_doom": {
+        "old": {
+          "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+          "explored_states": 95,
+          "confirmed": 0,
+          "signatures": [],
+          "properties": []
+        },
+        "fixed": {
+          "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+          "explored_states": 95,
+          "confirmed": 0,
+          "signatures": [],
+          "properties": []
+        },
+        "original_traces_present": {
+          "T1_depth5_F200": false,
+          "T2_depth6_F8": false
+        },
+        "mutation": "A_disable_nofd_doom"
+      },
+      "B_no_doom_during_pending_callback": {
+        "old": {
+          "status": "COUNTEREXAMPLE_CONFIRMED_IN_MODEL",
+          "explored_states": 107,
+          "confirmed": 2,
+          "signatures": [
+            [
+              "doom_open_run_nofd_set_invalid_minus1",
+              5,
+              200
+            ],
+            [
+              "doom_open_run_nofd_set_invalid_minus1",
+              6,
+              8
+            ]
+          ],
+          "properties": [
+            "P1_no_parse_on_size_inconsistency",
+            "P3_no_invalid_metadata_trusted",
+            "P4_no_bypass_of_size_validation",
+            "P6_event_lifetime_no_unsafe_parser_state"
+          ]
+        },
+        "fixed": {
+          "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+          "explored_states": 107,
+          "confirmed": 0,
+          "signatures": [],
+          "properties": []
+        },
+        "original_traces_present": {
+          "T1_depth5_F200": true,
+          "T2_depth6_F8": true
+        },
+        "mutation": "B_no_doom_during_pending_callback"
+      },
+      "C_cancel_callback_on_doom": {
+        "old": {
+          "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+          "explored_states": 91,
+          "confirmed": 0,
+          "signatures": [],
+          "properties": []
+        },
+        "fixed": {
+          "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+          "explored_states": 91,
+          "confirmed": 0,
+          "signatures": [],
+          "properties": []
+        },
+        "original_traces_present": {
+          "T1_depth5_F200": false,
+          "T2_depth6_F8": false
+        },
+        "mutation": "C_cancel_callback_on_doom"
+      },
+      "D_nofd_doom_requires_successful_read": {
+        "old": {
+          "status": "COUNTEREXAMPLE_CONFIRMED_IN_MODEL",
+          "explored_states": 99,
+          "confirmed": 2,
+          "signatures": [
+            [
+              "doom_open_run_nofd_set_invalid_minus1",
+              5,
+              200
+            ],
+            [
+              "doom_open_run_nofd_set_invalid_minus1",
+              6,
+              8
+            ]
+          ],
+          "properties": [
+            "P1_no_parse_on_size_inconsistency",
+            "P3_no_invalid_metadata_trusted",
+            "P4_no_bypass_of_size_validation",
+            "P6_event_lifetime_no_unsafe_parser_state"
+          ]
+        },
+        "fixed": {
+          "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+          "explored_states": 99,
+          "confirmed": 0,
+          "signatures": [],
+          "properties": []
+        },
+        "original_traces_present": {
+          "T1_depth5_F200": true,
+          "T2_depth6_F8": true
+        },
+        "mutation": "D_nofd_doom_requires_successful_read"
+      },
+      "E_callback_requires_original_handle": {
+        "old": {
+          "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+          "explored_states": 103,
+          "confirmed": 0,
+          "signatures": [],
+          "properties": []
+        },
+        "fixed": {
+          "status": "NO_COUNTEREXAMPLE_WITHIN_EXHAUSTIVE_SCOPE",
+          "explored_states": 103,
+          "confirmed": 0,
+          "signatures": [],
+          "properties": []
+        },
+        "original_traces_present": {
+          "T1_depth5_F200": false,
+          "T2_depth6_F8": false
+        },
+        "mutation": "E_callback_requires_original_handle"
+      },
+      "F_remove_patched_shrink_guard": {
+        "old": {
+          "status": "COUNTEREXAMPLE_CONFIRMED_IN_MODEL",
+          "explored_states": 107,
+          "confirmed": 2,
+          "signatures": [
+            [
+              "doom_open_run_nofd_set_invalid_minus1",
+              5,
+              200
+            ],
+            [
+              "doom_open_run_nofd_set_invalid_minus1",
+              6,
+              8
+            ]
+          ],
+          "properties": [
+            "P1_no_parse_on_size_inconsistency",
+            "P3_no_invalid_metadata_trusted",
+            "P4_no_bypass_of_size_validation",
+            "P6_event_lifetime_no_unsafe_parser_state"
+          ]
+        },
+        "fixed": {
+          "status": "COUNTEREXAMPLE_CONFIRMED_IN_MODEL",
+          "explored_states": 107,
+          "confirmed": 2,
+          "signatures": [
+            [
+              "doom_open_run_nofd_set_invalid_minus1",
+              5,
+              200
+            ],
+            [
+              "doom_open_run_nofd_set_invalid_minus1",
+              6,
+              8
+            ]
+          ],
+          "properties": [
+            "P1_no_parse_on_size_inconsistency",
+            "P3_no_invalid_metadata_trusted",
+            "P4_no_bypass_of_size_validation",
+            "P6_event_lifetime_no_unsafe_parser_state"
+          ]
+        },
+        "original_traces_present": {
+          "T1_depth5_F200": true,
+          "T2_depth6_F8": true
+        },
+        "mutation": "F_remove_patched_shrink_guard"
+      }
+    },
+    "scope_audit": {
+      "numeric_constants": {
+        "HEADER_MIN": 16,
+        "K_MIN_METADATA_READ": 1024,
+        "K_MAX_METADATA_SIZE": 262144,
+        "K_ALIGN": 4096
+      },
+      "variable_domains": {
+        "H_cached": "integers reachable from initial sizes {0,8,16,200} plus -1 (invalidation) and truncate targets {0,8,40}",
+        "F_phys": "initial size or 8 (external truncation) or truncate targets {0,8,40}",
+        "B": "plan_buf_size(H_cached) => 0 for H=0, else H - (H//4096)*4096; values {0,16,200}",
+        "O": "(offset//4096)*4096; values {0}",
+        "phase": "{init, read_dispatched, read_done, cb_done}",
+        "read_result": "{none, ok, fail}",
+        "booleans": "invalid, doomed, ready, output_active, alt_data_ctx, no_fd_doom_case, read_done_event_pending, doom_open_pending, doom_close_helper_pending, parser_ran, guard_triggered, parsed_with_size_inconsistency, parsed_after_invalidation",
+        "metadata_state": "{none, empty, parsed}",
+        "listener_status": "{none, ok, other_error}"
+      },
+      "initial_states": [
+        {
+          "H_cached": 0,
+          "F_phys": 0,
+          "no_fd_doom_case": false
+        },
+        {
+          "H_cached": 8,
+          "F_phys": 8,
+          "no_fd_doom_case": false
+        },
+        {
+          "H_cached": 16,
+          "F_phys": 16,
+          "no_fd_doom_case": false
+        },
+        {
+          "H_cached": 200,
+          "F_phys": 200,
+          "no_fd_doom_case": false
+        },
+        {
+          "H_cached": 200,
+          "F_phys": 200,
+          "no_fd_doom_case": true
+        }
+      ],
+      "explored_states_old": 107,
+      "explored_states_fixed": 107,
+      "distinct_transition_names": 17,
+      "transition_names": [
+        "doom_close_helper_run_set_minus1",
+        "doom_open_run_activefd_queue_close_helper",
+        "doom_open_run_nofd_set_invalid_minus1",
+        "doomfile_dispatch_open_priority",
+        "env_external_truncate_file_only",
+        "ondataread_fail_fixed_safe",
+        "ondataread_fail_old_weaker",
+        "ondataread_fixed_parse",
+        "ondataread_fixed_shrink_guard",
+        "ondataread_old_parse",
+        "ondataread_old_shrink_no_guard_parse",
+        "plan_readmeta_dispatch_read",
+        "plan_readmeta_invalid_buf_fixed_reject",
+        "plan_readmeta_invalid_buf_old_reject",
+        "plan_readmeta_size0_empty",
+        "readinternal_io_fail_queue_doneevent",
+        "readinternal_ok_queue_doneevent"
+      ],
+      "max_depth_config": 20,
+      "max_states_config": 50000,
+      "max_trace_depth_observed": 6,
+      "state_dedup": "visited set keyed on State.key() (full tuple of all fields); depth excluded from key; BFS first-shortest-trace",
+      "pruning": "no transition pruning; max_depth and max_states guards; ns.key() in visited suppresses enqueue",
+      "all_enabled_transitions_examined": true
+    }
+  }
+}
