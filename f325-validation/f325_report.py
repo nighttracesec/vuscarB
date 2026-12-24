@@ -1,16 +1,16 @@
-"""Generate F325-COUNTEREXAMPLE-VALIDATION.md and results_f325.json from frozen F324 output."""
+"""Generate F325-COUNTEREXAMPLE-VALIDATION.md and results-f325.json from immutable F324 output."""
 from __future__ import annotations
 import json
 import copy
+import os
 
-FROZEN = json.load(open('results.json'))
-MUT = json.load(open('f325_validation_results.json'))
+HERE = os.path.dirname(__file__)
+F324_DIR = os.path.abspath(os.path.join(HERE, '..', 'f324-model-checker'))
+FROZEN = json.load(open(os.path.join(F324_DIR, 'results.json')))
+MUT = json.load(open(os.path.join(HERE, 'f325_validation_results.json')))
 CEX = FROZEN['old_model']['counterexamples_confirmed']
 
-SRC_AUDIT = {
-    'T1': 'SOURCE_IMPOSSIBLE_TRANSITION',
-    'T2': 'SOURCE_IMPOSSIBLE_TRANSITION',
-}
+SRC_AUDIT = {'T1': 'SOURCE_IMPOSSIBLE_TRANSITION', 'T2': 'SOURCE_IMPOSSIBLE_TRANSITION'}
 REASONS = {
     'T1': [
         'EVENT_ORDER_INVALID: OnDataRead is called synchronously inside ReadEvent::InlineRun (CacheFileIOManager.cpp:770, 783); there is no pending DoneEvent that survives while an OPEN_PRIORITY doom event runs.',
@@ -79,8 +79,6 @@ def trace_section(idx, c):
 
 
 def mutation_table():
-    lines = ['| Mutation | Old status | Old CEX | Fixed status | Fixed CEX | T1 present | T2 present |',
-             '|---|---|---:|---|---:|---|---|']
     labels = {
         'A_disable_nofd_doom': 'A: disable `doom_open_run_nofd_set_invalid_minus1`',
         'B_no_doom_during_pending_callback': 'B: no Doom dispatch during pending callback / `read_dispatched`',
@@ -89,8 +87,10 @@ def mutation_table():
         'E_callback_requires_original_handle': 'E: callback requires original handle (`H_cached != -1`)',
         'F_remove_patched_shrink_guard': 'F: remove patched shrink guard in fixed model',
     }
+    lines = ['| Mutation | Old status | Old CEX | Fixed status | Fixed CEX | T1 present | T2 present |',
+             '|---|---|---:|---|---:|---|---|']
     for k, v in MUT.items():
-        if k == 'scope_audit':
+        if k == 'scope_audit' or k == 'f324_baseline':
             continue
         lines.append(f'| {labels[k]} | `{v["old"]["status"]}` | {v["old"]["confirmed"]} | `{v["fixed"]["status"]}` | {v["fixed"]["confirmed"]} | {v["original_traces_present"]["T1_depth5_F200"]} | {v["original_traces_present"]["T2_depth6_F8"]} |')
     return '\n'.join(lines)
@@ -98,12 +98,13 @@ def mutation_table():
 
 def build():
     sa = MUT['scope_audit']
+    frozen_sha = MUT['f324_baseline']['results_json_sha256']
     md = []
     md.append('# F325 — COUNTEREXAMPLE VALIDATION / MODEL FALSIFICATION')
     md.append('')
-    md.append('Tool: **vuscarB** (F324 frozen engine `f324-model-checker/`, SHA-256 of frozen `results.json`: `211d1cb7588b2ee902f6dadf4656c381d0081097a372dc645bb0e8a4ebb31d3e`).')
+    md.append('Tool: **vuscarB**. F324 baseline preserved immutable at `projects/firefox/f324-model-checker/` (`results.json` SHA-256 `' + frozen_sha + '`; full manifest `F324-IMMUTABLE-SHA256.txt`). All F325 work lives in `projects/firefox/f325-validation/`.')
     md.append('')
-    md.append('Objective: prove or falsify the two F324 old-model counterexamples against Firefox 162.0.2 source. Frozen engine untouched; no Firefox source modified, no build, no fuzz, no dynamic/production testing.')
+    md.append('Objective: prove or falsify the two F324 old-model counterexamples against Firefox 162.0.2 source. No F324 source file, test or result was modified. No Firefox source modified, no build, no fuzz, no dynamic/production testing.')
     md.append('')
     md.append('**Headline result**: both traces are artifacts of the abstraction (`SOURCE_IMPOSSIBLE_TRANSITION` + `EVENT_ORDER_INVALID`). The critical `no-FD doom -> mFileSize=-1 -> pending OnDataRead -> parse` chain does not exist in 162.0.2. No residual valid path in the patched implementation, no confirmed historical reproduction of CVE-2026-147025 from these traces, and an unresolved limitation remains: the historical pre-patch shrink path was not reconstructed from pre-`628e0b6a28ac` source.')
     md.append('')
@@ -157,7 +158,7 @@ def build():
     md.append('')
     md.append('## 4. Adversarial model mutation')
     md.append('')
-    md.append('Harness: `f325_validation.py` monkeypatches `enabled_transitions` / `on_data_read_transition` on the frozen engine; results in `f325_validation_results.json`.')
+    md.append('Harness: `f325-validation/f325_validation.py` monkeypatches `enabled_transitions` / `on_data_read_transition` on the immutable F324 engine in memory only; results in `f325_validation_results.json`. F324 files on disk untouched.')
     md.append('')
     md.append(mutation_table())
     md.append('')
@@ -176,7 +177,7 @@ def build():
     for k, val in sa['variable_domains'].items():
         md.append(f'  - `{k}`: {val}')
     md.append(f'- Unique states explored: **{sa["explored_states_old"]}** (old), **{sa["explored_states_fixed"]}** (fixed).')
-    md.append(f'- Distinct transition names exercised: **{sa["distinct_transition_names"]}** (listed below).')
+    md.append(f'- Distinct transition names exercised: **{sa["distinct_transition_names"]}**.')
     md.append(f'- Max depth config: **{sa["max_depth_config"]}**; max states config: **{sa["max_states_config"]}**; max trace depth observed: **{sa["max_trace_depth_observed"]}**.')
     md.append(f'- State deduplication: {sa["state_dedup"]}.')
     md.append(f'- Pruning: {sa["pruning"]}.')
@@ -215,18 +216,18 @@ def build():
     md.append('')
     md.append('Each result must present: (1) exact initial state; (2) ordered transitions; (3) invariants violated; (4) `SOURCE_VALIDATION_PENDING` or final source-validation status; (5) explicit source checks — does each transition exist, is the same object retained, does the callback survive, is the order possible. If any check fails, reject the counterexample and refine the model. T1/T2 fail checks 1 (`no-FD -1` doom), 3 (pending inline callback), and 4 (inline event ordering), so both are rejected.')
     md.append('')
-    md.append('Machine-readable validation: `results_f325.json` (`source_validation_status` added per trace; frozen `results.json` preserved unchanged).')
+    md.append('Machine-readable validation: `results-f325.json` (`source_validation_status` added per trace; immutable F324 `results.json` preserved unchanged).')
     md.append('')
 
-    with open('F325-COUNTEREXAMPLE-VALIDATION.md', 'w') as f:
+    with open(os.path.join(HERE, 'F325-COUNTEREXAMPLE-VALIDATION.md'), 'w') as f:
         f.write('\n'.join(md))
 
-    # results_f325.json: frozen results.json + source validation status per trace
     out = copy.deepcopy(FROZEN)
     out['tool_name'] = 'vuscarB'
     out['f325_validation'] = {
         'status': 'BOTH_F324_COUNTEREXAMPLES_REJECTED_AS_MODEL_ARTIFACTS',
-        'frozen_results_sha256': '211d1cb7588b2ee902f6dadf4656c381d0081097a372dc645bb0e8a4ebb31d3e',
+        'f324_baseline_unchanged': True,
+        'f324_results_json_sha256': frozen_sha,
         'patch_diffs_reviewed': ['F27-CODEX-PACKAGE/309ff5d00d5e.patch', 'F27-CODEX-PACKAGE/628e0b6a28ac.patch'],
         'source_files_reviewed': [
             'netwerk/cache2/CacheFileIOManager.cpp:184,209,770,783,786,2023-2069,2070-2145,2364,2465-2590,2700-2776,2998,3010',
@@ -234,17 +235,17 @@ def build():
             'netwerk/cache2/CacheFileMetadata.cpp:206-285,773-850,997',
             'netwerk/cache2/CacheIOThread.h:44-55',
         ],
-        'mutations': {k: v for k, v in MUT.items() if k != 'scope_audit'},
+        'mutations': {k: v for k, v in MUT.items() if k not in ('scope_audit', 'f324_baseline')},
         'scope_audit': sa,
     }
     for i, c in enumerate(out['old_model']['counterexamples_confirmed']):
         tag = f'T{i+1}'
         c['source_validation_status'] = SRC_AUDIT[tag]
         c['source_validation_reasons'] = REASONS[tag]
-    with open('results_f325.json', 'w') as f:
+    with open(os.path.join(HERE, 'results-f325.json'), 'w') as f:
         json.dump(out, f, indent=2)
 
 
 if __name__ == '__main__':
     build()
-    print('WROTE F325-COUNTEREXAMPLE-VALIDATION.md and results_f325.json')
+    print('WROTE F325-COUNTEREXAMPLE-VALIDATION.md and results-f325.json')

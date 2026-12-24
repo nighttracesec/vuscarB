@@ -1,6 +1,14 @@
-"""F325 adversarial mutation + exhaustive-scope audit harness (frozen engine untouched)."""
+"""F325 validation harness. Reads immutable F324 from ../f324-model-checker; writes only here."""
 from __future__ import annotations
+import os
+import sys
 import json
+import hashlib
+
+F324_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'f324-model-checker'))
+HERE = os.path.dirname(__file__)
+sys.path.insert(0, F324_DIR)
+
 import transitions
 import explore as explorer
 import validate
@@ -15,6 +23,11 @@ ORIG_SIGS = {
 }
 
 
+def sha256(path):
+    with open(path, 'rb') as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
 def _sig(c):
     tr = c['trace']
     return (tr[-2]['transition'] if len(tr) >= 2 else '', c['depth'], c['final_state']['F_phys'])
@@ -25,11 +38,8 @@ def run_mutation(name, filt=None, ondata_override=None, modes=('old', 'fixed')):
     base_filter = filt or (lambda s, n, ns: True)
 
     def patched(s, mode):
-        out = []
-        for n, ns, src, assume in BASE_ENABLED(s, mode):
-            if base_filter(s, n, ns):
-                out.append((n, ns, src, assume))
-        return out
+        return [(n, ns, src, assume) for n, ns, src, assume in BASE_ENABLED(s, mode)
+                if base_filter(s, n, ns)]
 
     transitions.enabled_transitions = patched
     explorer.enabled_transitions = patched
@@ -48,11 +58,7 @@ def run_mutation(name, filt=None, ondata_override=None, modes=('old', 'fixed')):
     explorer.enabled_transitions = BASE_ENABLED
     transitions.on_data_read_transition = BASE_ONDATA
     old_sigs = set(res['old']['signatures'])
-    orig = set(ORIG_SIGS.values())
-    res['original_traces_present'] = {
-        'T1_depth5_F200': ORIG_SIGS['T1_depth5_F200'] in old_sigs,
-        'T2_depth6_F8': ORIG_SIGS['T2_depth6_F8'] in old_sigs,
-    }
+    res['original_traces_present'] = {k: v in old_sigs for k, v in ORIG_SIGS.items()}
     res['mutation'] = name
     return res
 
@@ -118,18 +124,24 @@ def main():
         'pruning': 'no transition pruning; max_depth and max_states guards; ns.key() in visited suppresses enqueue',
         'all_enabled_transitions_examined': True,
     }
+    out['f324_baseline'] = {
+        'dir': F324_DIR,
+        'results_json_sha256': sha256(os.path.join(F324_DIR, 'results.json')),
+        'manifest': 'F324-IMMUTABLE-SHA256.txt',
+    }
     return out
 
 
 if __name__ == '__main__':
     out = main()
-    with open('f325_validation_results.json', 'w') as f:
+    with open(os.path.join(HERE, 'f325_validation_results.json'), 'w') as f:
         json.dump(out, f, indent=2)
     for k, v in out.items():
-        if k == 'scope_audit':
+        if k in ('scope_audit', 'f324_baseline'):
             continue
         print(k, '| old', v['old']['status'], v['old']['confirmed'],
               '| fixed', v['fixed']['status'], v['fixed']['confirmed'],
               '| orig_present', v['original_traces_present'])
     sa = out['scope_audit']
     print('SCOPE', sa['explored_states_old'], sa['explored_states_fixed'], sa['distinct_transition_names'])
+    print('F324 results.json sha256', out['f324_baseline']['results_json_sha256'])

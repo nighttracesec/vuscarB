@@ -262,5 +262,10 @@
     "state_dedup": "visited set keyed on State.key() (full tuple of all fields); depth excluded from key; BFS first-shortest-trace",
     "pruning": "no transition pruning; max_depth and max_states guards; ns.key() in visited suppresses enqueue",
     "all_enabled_transitions_examined": true
+  },
+  "f324_baseline": {
+    "dir": "/home/sentinel-lab-app/security-lab/projects/firefox/f324-model-checker",
+    "results_json_sha256": "211d1cb7588b2ee902f6dadf4656c381d0081097a372dc645bb0e8a4ebb31d3e",
+    "manifest": "F324-IMMUTABLE-SHA256.txt"
   }
 }

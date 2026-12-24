@@ -1,8 +1,8 @@
 # F325 — COUNTEREXAMPLE VALIDATION / MODEL FALSIFICATION
 
-Tool: **vuscarB** (F324 frozen engine `f324-model-checker/`, SHA-256 of frozen `results.json`: `211d1cb7588b2ee902f6dadf4656c381d0081097a372dc645bb0e8a4ebb31d3e`).
+Tool: **vuscarB**. F324 baseline preserved immutable at `projects/firefox/f324-model-checker/` (`results.json` SHA-256 `211d1cb7588b2ee902f6dadf4656c381d0081097a372dc645bb0e8a4ebb31d3e`; full manifest `F324-IMMUTABLE-SHA256.txt`). All F325 work lives in `projects/firefox/f325-validation/`.
 
-Objective: prove or falsify the two F324 old-model counterexamples against Firefox 162.0.2 source. Frozen engine untouched; no Firefox source modified, no build, no fuzz, no dynamic/production testing.
+Objective: prove or falsify the two F324 old-model counterexamples against Firefox 162.0.2 source. No F324 source file, test or result was modified. No Firefox source modified, no build, no fuzz, no dynamic/production testing.
 
 **Headline result**: both traces are artifacts of the abstraction (`SOURCE_IMPOSSIBLE_TRANSITION` + `EVENT_ORDER_INVALID`). The critical `no-FD doom -> mFileSize=-1 -> pending OnDataRead -> parse` chain does not exist in 162.0.2. No residual valid path in the patched implementation, no confirmed historical reproduction of CVE-2026-147025 from these traces, and an unresolved limitation remains: the historical pre-patch shrink path was not reconstructed from pre-`628e0b6a28ac` source.
 
@@ -184,7 +184,7 @@ T2 differs only by dispatching Doom at `phase=init` and injecting `env_external_
 
 ## 4. Adversarial model mutation
 
-Harness: `f325_validation.py` monkeypatches `enabled_transitions` / `on_data_read_transition` on the frozen engine; results in `f325_validation_results.json`.
+Harness: `f325-validation/f325_validation.py` monkeypatches `enabled_transitions` / `on_data_read_transition` on the immutable F324 engine in memory only; results in `f325_validation_results.json`. F324 files on disk untouched.
 
 | Mutation | Old status | Old CEX | Fixed status | Fixed CEX | T1 present | T2 present |
 |---|---|---:|---|---:|---|---|
@@ -217,7 +217,7 @@ Exact finite state space of frozen F324 (both modes):
   - `metadata_state`: {none, empty, parsed}
   - `listener_status`: {none, ok, other_error}
 - Unique states explored: **107** (old), **107** (fixed).
-- Distinct transition names exercised: **17** (listed below).
+- Distinct transition names exercised: **17**.
 - Max depth config: **20**; max states config: **50000**; max trace depth observed: **6**.
 - State deduplication: visited set keyed on State.key() (full tuple of all fields); depth excluded from key; BFS first-shortest-trace.
 - Pruning: no transition pruning; max_depth and max_states guards; ns.key() in visited suppresses enqueue.
@@ -256,4 +256,4 @@ Overall result:
 
 Each result must present: (1) exact initial state; (2) ordered transitions; (3) invariants violated; (4) `SOURCE_VALIDATION_PENDING` or final source-validation status; (5) explicit source checks — does each transition exist, is the same object retained, does the callback survive, is the order possible. If any check fails, reject the counterexample and refine the model. T1/T2 fail checks 1 (`no-FD -1` doom), 3 (pending inline callback), and 4 (inline event ordering), so both are rejected.
 
-Machine-readable validation: `results_f325.json` (`source_validation_status` added per trace; frozen `results.json` preserved unchanged).
+Machine-readable validation: `results-f325.json` (`source_validation_status` added per trace; immutable F324 `results.json` preserved unchanged).

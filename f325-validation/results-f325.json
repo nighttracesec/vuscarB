@@ -1641,7 +1641,8 @@
   "tool_name": "vuscarB",
   "f325_validation": {
     "status": "BOTH_F324_COUNTEREXAMPLES_REJECTED_AS_MODEL_ARTIFACTS",
-    "frozen_results_sha256": "211d1cb7588b2ee902f6dadf4656c381d0081097a372dc645bb0e8a4ebb31d3e",
+    "f324_baseline_unchanged": true,
+    "f324_results_json_sha256": "211d1cb7588b2ee902f6dadf4656c381d0081097a372dc645bb0e8a4ebb31d3e",
     "patch_diffs_reviewed": [
       "F27-CODEX-PACKAGE/309ff5d00d5e.patch",
       "F27-CODEX-PACKAGE/628e0b6a28ac.patch"
